@@ -33,4 +33,52 @@ class ProductServiceTest {
     void shouldReturnEmptyWhenProductDoesNotExist() {
         assertTrue(productService.findById(999L).isEmpty());
     }
+    @Test
+    void shouldSaveCreatedProductAndFindItById() {
+        ProductService service = new ProductService();
+
+        Product created = service.createProduct(
+                "显示器",
+                new BigDecimal("1299.00"),
+                10
+        );
+
+        Product saved = service.findById(created.id())
+                .orElseThrow();
+
+        assertEquals(created, saved);
+        assertEquals("显示器", saved.name());
+        assertEquals(new BigDecimal("1299.00"), saved.price());
+        assertEquals(10, saved.stock());
+        assertEquals(3, service.listProducts().size());
+    }
+
+    @Test
+    void shouldAssignDifferentIdsAndKeepBothProducts() {
+        ProductService service = new ProductService();
+
+        Product first = service.createProduct(
+                "显示器",
+                new BigDecimal("1299.00"),
+                10
+        );
+
+        Product second = service.createProduct(
+                "耳机",
+                new BigDecimal("299.00"),
+                30
+        );
+
+        assertNotEquals(first.id(), second.id());
+
+        Product savedFirst = service.findById(first.id())
+                .orElseThrow();
+
+        Product savedSecond = service.findById(second.id())
+                .orElseThrow();
+
+        assertEquals(first, savedFirst);
+        assertEquals(second, savedSecond);
+        assertEquals(4, service.listProducts().size());
+    }
 }

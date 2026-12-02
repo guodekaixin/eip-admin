@@ -6,7 +6,9 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import static org.hamcrest.Matchers.nullValue;
 import org.springframework.http.MediaType;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.web.servlet.MockMvc;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import com.eip.admin.common.GlobalExceptionHandler;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -16,6 +18,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         ProductService.class,
         GlobalExceptionHandler.class
 })
+@DirtiesContext(
+        classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD
+)
 class ProductControllerTest {
 
     @Autowired
@@ -57,5 +62,136 @@ class ProductControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_PARAMETER"))
                 .andExpect(jsonPath("$.message").value("请求参数格式错误"));
+    }
+    @Test
+    void shouldCreateProductAndFindIt() throws Exception {
+        mockMvc.perform(post("/products")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                            {
+                              "name": "显示器",
+                              "price": 1299.00,
+                              "stock": 10
+                            }
+                            """))
+                .andExpect(status().isCreated())
+                .andExpect(header().string("Location", "/products/3"))
+                .andExpect(jsonPath("$.code").value("SUCCESS"))
+                .andExpect(jsonPath("$.data.id").value(3))
+                .andExpect(jsonPath("$.data.name").value("显示器"));
+
+        mockMvc.perform(get("/products/3"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.name").value("显示器"))
+                .andExpect(jsonPath("$.data.stock").value(10));
+    }
+    @Test
+    void shouldRejectBlankNameWithoutSaving() throws Exception {
+        mockMvc.perform(post("/products")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                            {
+                              "name": "   ",
+                              "price": 99.90,
+                              "stock": 10
+                            }
+                            """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.message")
+                        .value("name: 商品名称不能为空"));
+
+        mockMvc.perform(get("/products"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(2));
+    }
+    @Test
+    void shouldRejectZeroPriceWithoutSaving() throws Exception {
+        assertRejectedWithoutSaving(
+                """
+                {
+                  "name": "显示器",
+                  "price": 0.00,
+                  "stock": 10
+                }
+                """,
+                "VALIDATION_FAILED",
+                "price: 价格必须大于0"
+        );
+    }
+
+    @Test
+    void shouldRejectPriceWithTooManyDecimalPlacesWithoutSaving()
+            throws Exception {
+
+        assertRejectedWithoutSaving(
+                """
+                {
+                  "name": "显示器",
+                  "price": 19.999,
+                  "stock": 10
+                }
+                """,
+                "VALIDATION_FAILED",
+                "price: 价格最多10位整数、2位小数"
+        );
+    }
+
+    @Test
+    void shouldRejectNegativeStockWithoutSaving() throws Exception {
+        assertRejectedWithoutSaving(
+                """
+                {
+                  "name": "显示器",
+                  "price": 99.90,
+                  "stock": -1
+                }
+                """,
+                "VALIDATION_FAILED",
+                "stock: 库存不能小于0"
+        );
+    }
+
+    @Test
+    void shouldRejectMissingStockWithoutSaving() throws Exception {
+        assertRejectedWithoutSaving(
+                """
+                {
+                  "name": "显示器",
+                  "price": 99.90
+                }
+                """,
+                "VALIDATION_FAILED",
+                "stock: 库存不能为空"
+        );
+    }
+
+    @Test
+    void shouldRejectMalformedJsonWithoutSaving() throws Exception {
+        assertRejectedWithoutSaving(
+                "{",
+                "INVALID_REQUEST_BODY",
+                "请求体格式错误"
+        );
+    }
+
+    private void assertRejectedWithoutSaving(
+            String requestBody,
+            String expectedCode,
+            String expectedMessage) throws Exception {
+
+        mockMvc.perform(post("/products")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(requestBody))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(
+                        MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.code").value(expectedCode))
+                .andExpect(jsonPath("$.message").value(expectedMessage))
+                .andExpect(jsonPath("$.data", nullValue()));
+
+        mockMvc.perform(get("/products"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(2));
     }
 }

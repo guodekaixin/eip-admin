@@ -4,6 +4,9 @@ package com.eip.admin.common;
 import com.eip.admin.product.ProductNotFoundException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import java.util.stream.Collectors;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
@@ -33,5 +36,32 @@ public class GlobalExceptionHandler {
                         "INVALID_PARAMETER",
                         "请求参数格式错误"
                 ));
+    }
+    //理“JSON 已经转换成 DTO，但字段不符合约束”
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<ApiResponse<Void>> handleValidation(
+            MethodArgumentNotValidException exception) {
+
+        String message = exception.getBindingResult()
+                .getFieldErrors()
+                .stream()
+                .map(error -> error.getField()
+                        + ": " + error.getDefaultMessage())
+                .sorted()
+                .collect(Collectors.joining("; "));
+
+        return ResponseEntity.badRequest()
+                .body(ApiResponse.failure(
+                        "VALIDATION_FAILED", message));
+    }
+    //处理请求体读取失败，例如 JSON 语法不完整。消息转换器读取请求体失败时会抛出 HttpMessageNotReadableException
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiResponse<Void>> handleUnreadableBody(
+            HttpMessageNotReadableException exception) {
+
+        return ResponseEntity.badRequest()
+                .body(ApiResponse.failure(
+                        "INVALID_REQUEST_BODY",
+                        "请求体格式错误"));
     }
 }

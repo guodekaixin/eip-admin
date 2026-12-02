@@ -1,8 +1,11 @@
 package com.eip.admin.product;
 
 import com.eip.admin.common.ApiResponse;
+import jakarta.validation.Valid;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.net.URI;
 import java.util.List;
 
 @RestController
@@ -28,5 +31,19 @@ public class ProductController {
                 .orElseThrow(() -> new ProductNotFoundException(id));
 
         return ApiResponse.success(product);
+    }
+    @PostMapping
+    public ResponseEntity<ApiResponse<Product>> createProduct(
+            @Valid @RequestBody CreateProductRequest request) {
+
+        Product product = productService.createProduct(
+                request.name(),
+                request.price(),
+                request.stock()
+        );
+
+        return ResponseEntity
+                .created(URI.create("/products/" + product.id()))
+                .body(ApiResponse.success(product));
     }
 }
