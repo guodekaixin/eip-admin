@@ -1,3 +1,7 @@
 spring:
   application:
     name: eip-admin
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
