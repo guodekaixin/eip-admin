@@ -47,4 +47,26 @@ public class ProductService {
         products.put(id, product);
         return product;
     }
+    public Optional<Product> updateProduct(
+            long id,
+            String name,
+            BigDecimal price,
+            int stock) {
+
+        Product updated = products.computeIfPresent(
+                id,
+                (key, existing) -> new Product(
+                        existing.id(),
+                        name.strip(),
+                        price,
+                        stock
+                )
+        );
+
+        return Optional.ofNullable(updated);
+    }
+
+    public boolean deleteProduct(long id) {
+        return products.remove(id) != null;
+    }
 }

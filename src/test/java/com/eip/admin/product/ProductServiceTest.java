@@ -81,4 +81,68 @@ class ProductServiceTest {
         assertEquals(second, savedSecond);
         assertEquals(4, service.listProducts().size());
     }
+    @Test
+    void shouldUpdateExistingProductWithoutChangingId() {
+        ProductService service = new ProductService();
+
+        Product updated = service.updateProduct(
+                1L,
+                "升级机械键盘",
+                new BigDecimal("299.00"),
+                15
+        ).orElseThrow();
+
+        assertEquals(1L, updated.id());
+        assertEquals("升级机械键盘", updated.name());
+        assertEquals(new BigDecimal("299.00"), updated.price());
+        assertEquals(15, updated.stock());
+
+        Product saved = service.findById(1L).orElseThrow();
+
+        assertEquals(updated, saved);
+        assertEquals(2, service.listProducts().size());
+
+        Product other = service.findById(2L).orElseThrow();
+        assertEquals("无线鼠标", other.name());
+    }
+
+    @Test
+    void shouldNotCreateProductWhenUpdatingMissingProduct() {
+        ProductService service = new ProductService();
+
+        var result = service.updateProduct(
+                999L,
+                "不存在的商品",
+                new BigDecimal("99.00"),
+                10
+        );
+
+        assertTrue(result.isEmpty());
+        assertTrue(service.findById(999L).isEmpty());
+        assertEquals(2, service.listProducts().size());
+    }
+
+    @Test
+    void shouldDeleteExistingProduct() {
+        ProductService service = new ProductService();
+
+        boolean deleted = service.deleteProduct(1L);
+
+        assertTrue(deleted);
+        assertTrue(service.findById(1L).isEmpty());
+        assertTrue(service.findById(2L).isPresent());
+        assertEquals(1, service.listProducts().size());
+    }
+
+    @Test
+    void shouldReturnFalseWhenDeletingMissingProduct() {
+        ProductService service = new ProductService();
+
+        boolean deleted = service.deleteProduct(999L);
+
+        assertFalse(deleted);
+        assertEquals(2, service.listProducts().size());
+        assertTrue(service.findById(1L).isPresent());
+        assertTrue(service.findById(2L).isPresent());
+    }
 }

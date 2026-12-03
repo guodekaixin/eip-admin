@@ -6,6 +6,8 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import static org.hamcrest.Matchers.nullValue;
 import org.springframework.http.MediaType;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.web.servlet.MockMvc;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -189,6 +191,156 @@ class ProductControllerTest {
                 .andExpect(jsonPath("$.code").value(expectedCode))
                 .andExpect(jsonPath("$.message").value(expectedMessage))
                 .andExpect(jsonPath("$.data", nullValue()));
+
+        mockMvc.perform(get("/products"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(2));
+    }
+    @Test
+    void shouldUpdateProductAndFindUpdatedData() throws Exception {
+        mockMvc.perform(put("/products/1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "升级机械键盘",
+                                  "price": 299.00,
+                                  "stock": 15
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("SUCCESS"))
+                .andExpect(jsonPath("$.data.id").value(1))
+                .andExpect(jsonPath("$.data.name")
+                        .value("升级机械键盘"))
+                .andExpect(jsonPath("$.data.stock").value(15));
+
+        mockMvc.perform(get("/products/1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(1))
+                .andExpect(jsonPath("$.data.name")
+                        .value("升级机械键盘"))
+                .andExpect(jsonPath("$.data.price").value(299.0))
+                .andExpect(jsonPath("$.data.stock").value(15));
+
+        mockMvc.perform(get("/products"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(2));
+    }
+
+    @Test
+    void shouldReturn404WhenUpdatingMissingProduct()
+            throws Exception {
+
+        mockMvc.perform(put("/products/999")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "不存在的商品",
+                                  "price": 99.00,
+                                  "stock": 10
+                                }
+                                """))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code")
+                        .value("PRODUCT_NOT_FOUND"))
+                .andExpect(jsonPath("$.message")
+                        .value("商品 999 不存在"));
+
+        mockMvc.perform(get("/products/999"))
+                .andExpect(status().isNotFound());
+
+        mockMvc.perform(get("/products"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(2));
+    }
+
+    @Test
+    void shouldRejectInvalidUpdateWithoutChangingProduct()
+            throws Exception {
+
+        mockMvc.perform(put("/products/1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "不应保存的名称",
+                                  "price": 0.00,
+                                  "stock": 15
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code")
+                        .value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.message")
+                        .value("price: 价格必须大于0"));
+
+        mockMvc.perform(get("/products/1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.name")
+                        .value("机械键盘"))
+                .andExpect(jsonPath("$.data.price").value(199.0))
+                .andExpect(jsonPath("$.data.stock").value(20));
+    }
+
+    @Test
+    void shouldRejectUpdateWhenStockIsMissing()
+            throws Exception {
+
+        mockMvc.perform(put("/products/1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "不应保存的名称",
+                                  "price": 299.00
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code")
+                        .value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.message")
+                        .value("stock: 库存不能为空"));
+
+        mockMvc.perform(get("/products/1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.name")
+                        .value("机械键盘"))
+                .andExpect(jsonPath("$.data.price").value(199.0))
+                .andExpect(jsonPath("$.data.stock").value(20));
+    }
+
+    @Test
+    void shouldDeleteProductAndRejectRepeatedDeletion()
+            throws Exception {
+
+        mockMvc.perform(delete("/products/1"))
+                .andExpect(status().isNoContent())
+                .andExpect(content().string(""));
+
+        mockMvc.perform(get("/products/1"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code")
+                        .value("PRODUCT_NOT_FOUND"));
+
+        mockMvc.perform(delete("/products/1"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code")
+                        .value("PRODUCT_NOT_FOUND"));
+
+        mockMvc.perform(get("/products"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].id").value(2));
+    }
+
+    @Test
+    void shouldReturn404WhenDeletingMissingProduct()
+            throws Exception {
+
+        mockMvc.perform(delete("/products/999"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code")
+                        .value("PRODUCT_NOT_FOUND"))
+                .andExpect(jsonPath("$.message")
+                        .value("商品 999 不存在"));
 
         mockMvc.perform(get("/products"))
                 .andExpect(status().isOk())

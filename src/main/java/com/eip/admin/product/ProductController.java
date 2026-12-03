@@ -46,4 +46,32 @@ public class ProductController {
                 .created(URI.create("/products/" + product.id()))
                 .body(ApiResponse.success(product));
     }
+    @PutMapping("/{id}")
+    public ApiResponse<Product> updateProduct(
+            @PathVariable("id") long id,
+            @Valid @RequestBody UpdateProductRequest request) {
+
+        Product updated = productService.updateProduct(
+                        id,
+                        request.name(),
+                        request.price(),
+                        request.stock()
+                )
+                .orElseThrow(() -> new ProductNotFoundException(id));
+
+        return ApiResponse.success(updated);
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteProduct(
+            @PathVariable("id") long id) {
+
+        boolean deleted = productService.deleteProduct(id);
+
+        if (!deleted) {
+            throw new ProductNotFoundException(id);
+        }
+
+        return ResponseEntity.noContent().build();
+    }
 }
