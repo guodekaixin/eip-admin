@@ -2,27 +2,28 @@ package com.eip.admin.product;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
-import org.springframework.context.annotation.Import;
+
 import static org.hamcrest.Matchers.nullValue;
 import org.springframework.http.MediaType;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
-import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.web.servlet.MockMvc;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import com.eip.admin.common.GlobalExceptionHandler;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.jdbc.Sql;
+import org.springframework.transaction.annotation.Transactional;
 
-@WebMvcTest(ProductController.class)
-@Import({
-        ProductService.class,
-        GlobalExceptionHandler.class
-})
-@DirtiesContext(
-        classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD
-)
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+@Transactional
+@Sql("/sql/products-fixture.sql")
 class ProductControllerTest {
 
     @Autowired
@@ -67,25 +68,35 @@ class ProductControllerTest {
     }
     @Test
     void shouldCreateProductAndFindIt() throws Exception {
-        mockMvc.perform(post("/products")
+        var result = mockMvc.perform(post("/products")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                            {
-                              "name": "显示器",
-                              "price": 1299.00,
-                              "stock": 10
-                            }
-                            """))
+                                {
+                                  "name": "显示器",
+                                  "price": 1299.00,
+                                  "stock": 10
+                                }
+                                """))
                 .andExpect(status().isCreated())
-                .andExpect(header().string("Location", "/products/3"))
+                .andExpect(header().exists("Location"))
                 .andExpect(jsonPath("$.code").value("SUCCESS"))
-                .andExpect(jsonPath("$.data.id").value(3))
-                .andExpect(jsonPath("$.data.name").value("显示器"));
+                .andExpect(jsonPath("$.data.id").isNumber())
+                .andExpect(jsonPath("$.data.name").value("显示器"))
+                .andReturn();
 
-        mockMvc.perform(get("/products/3"))
+        String location = result.getResponse()
+                .getHeader("Location");
+
+        assertNotNull(location);
+
+        mockMvc.perform(get(location))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.name").value("显示器"))
                 .andExpect(jsonPath("$.data.stock").value(10));
+
+        mockMvc.perform(get("/products"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(3));
     }
     @Test
     void shouldRejectBlankNameWithoutSaving() throws Exception {

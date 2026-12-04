@@ -1,72 +1,70 @@
 package com.eip.admin.product;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicLong;
 
 @Service
+@Transactional(readOnly = true)
 public class ProductService {
 
-    private final ConcurrentHashMap<Long, Product> products =
-            new ConcurrentHashMap<>();
+    private final ProductRepository productRepository;
 
-    private final AtomicLong idGenerator = new AtomicLong(2);
-
-    public ProductService() {
-        products.put(1L,
-                new Product(1L, "机械键盘",
-                        new BigDecimal("199.00"), 20));
-
-        products.put(2L,
-                new Product(2L, "无线鼠标",
-                        new BigDecimal("99.90"), 50));
+    public ProductService(ProductRepository productRepository) {
+        this.productRepository = productRepository;
     }
 
     public List<Product> listProducts() {
-        return products.values().stream()
-                .sorted(Comparator.comparingLong(Product::id))
-                .toList();
+        return productRepository.findAll();
     }
 
     public Optional<Product> findById(long id) {
-        return Optional.ofNullable(products.get(id));
+        return productRepository.findById(id);
     }
 
+    @Transactional
     public Product createProduct(
-            String name, BigDecimal price, int stock) {
+            String name,
+            BigDecimal price,
+            int stock) {
 
-        long id = idGenerator.incrementAndGet();
-        Product product = new Product(
-                id, name.strip(), price, stock);
-
-        products.put(id, product);
-        return product;
+        return productRepository.insert(
+                name.strip(),
+                price,
+                stock
+        );
     }
+
+    @Transactional
     public Optional<Product> updateProduct(
             long id,
             String name,
             BigDecimal price,
             int stock) {
 
-        Product updated = products.computeIfPresent(
+        String normalizedName = name.strip();
+
+        boolean updated = productRepository.update(
                 id,
-                (key, existing) -> new Product(
-                        existing.id(),
-                        name.strip(),
-                        price,
-                        stock
-                )
+                normalizedName,
+                price,
+                stock
         );
 
-        return Optional.ofNullable(updated);
+        if (!updated) {
+            return Optional.empty();
+        }
+
+        return Optional.of(
+                new Product(id, normalizedName, price, stock)
+        );
     }
 
+    @Transactional
     public boolean deleteProduct(long id) {
-        return products.remove(id) != null;
+        return productRepository.deleteById(id);
     }
 }

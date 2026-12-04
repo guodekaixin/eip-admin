@@ -1,14 +1,24 @@
 package com.eip.admin.product;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.jdbc.Sql;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+@SpringBootTest
+@ActiveProfiles("test")
+@Transactional
+@Sql("/sql/products-fixture.sql")
 class ProductServiceTest {
 
-    private final ProductService productService = new ProductService();
+    @Autowired
+    private ProductService productService;
 
     @Test
     void shouldReturnAllProducts() {
@@ -33,37 +43,34 @@ class ProductServiceTest {
     void shouldReturnEmptyWhenProductDoesNotExist() {
         assertTrue(productService.findById(999L).isEmpty());
     }
+
     @Test
     void shouldSaveCreatedProductAndFindItById() {
-        ProductService service = new ProductService();
-
-        Product created = service.createProduct(
+        Product created = productService.createProduct(
                 "显示器",
                 new BigDecimal("1299.00"),
                 10
         );
 
-        Product saved = service.findById(created.id())
+        Product saved = productService.findById(created.id())
                 .orElseThrow();
 
         assertEquals(created, saved);
         assertEquals("显示器", saved.name());
         assertEquals(new BigDecimal("1299.00"), saved.price());
         assertEquals(10, saved.stock());
-        assertEquals(3, service.listProducts().size());
+        assertEquals(3, productService.listProducts().size());
     }
 
     @Test
     void shouldAssignDifferentIdsAndKeepBothProducts() {
-        ProductService service = new ProductService();
-
-        Product first = service.createProduct(
+        Product first = productService.createProduct(
                 "显示器",
                 new BigDecimal("1299.00"),
                 10
         );
 
-        Product second = service.createProduct(
+        Product second = productService.createProduct(
                 "耳机",
                 new BigDecimal("299.00"),
                 30
@@ -71,21 +78,22 @@ class ProductServiceTest {
 
         assertNotEquals(first.id(), second.id());
 
-        Product savedFirst = service.findById(first.id())
-                .orElseThrow();
+        assertEquals(
+                first,
+                productService.findById(first.id()).orElseThrow()
+        );
 
-        Product savedSecond = service.findById(second.id())
-                .orElseThrow();
+        assertEquals(
+                second,
+                productService.findById(second.id()).orElseThrow()
+        );
 
-        assertEquals(first, savedFirst);
-        assertEquals(second, savedSecond);
-        assertEquals(4, service.listProducts().size());
+        assertEquals(4, productService.listProducts().size());
     }
+
     @Test
     void shouldUpdateExistingProductWithoutChangingId() {
-        ProductService service = new ProductService();
-
-        Product updated = service.updateProduct(
+        Product updated = productService.updateProduct(
                 1L,
                 "升级机械键盘",
                 new BigDecimal("299.00"),
@@ -97,20 +105,21 @@ class ProductServiceTest {
         assertEquals(new BigDecimal("299.00"), updated.price());
         assertEquals(15, updated.stock());
 
-        Product saved = service.findById(1L).orElseThrow();
+        Product saved = productService.findById(1L)
+                .orElseThrow();
 
         assertEquals(updated, saved);
-        assertEquals(2, service.listProducts().size());
+        assertEquals(2, productService.listProducts().size());
 
-        Product other = service.findById(2L).orElseThrow();
+        Product other = productService.findById(2L)
+                .orElseThrow();
+
         assertEquals("无线鼠标", other.name());
     }
 
     @Test
     void shouldNotCreateProductWhenUpdatingMissingProduct() {
-        ProductService service = new ProductService();
-
-        var result = service.updateProduct(
+        var result = productService.updateProduct(
                 999L,
                 "不存在的商品",
                 new BigDecimal("99.00"),
@@ -118,31 +127,41 @@ class ProductServiceTest {
         );
 
         assertTrue(result.isEmpty());
-        assertTrue(service.findById(999L).isEmpty());
-        assertEquals(2, service.listProducts().size());
+        assertTrue(productService.findById(999L).isEmpty());
+        assertEquals(2, productService.listProducts().size());
     }
 
     @Test
     void shouldDeleteExistingProduct() {
-        ProductService service = new ProductService();
-
-        boolean deleted = service.deleteProduct(1L);
+        boolean deleted = productService.deleteProduct(1L);
 
         assertTrue(deleted);
-        assertTrue(service.findById(1L).isEmpty());
-        assertTrue(service.findById(2L).isPresent());
-        assertEquals(1, service.listProducts().size());
+        assertTrue(productService.findById(1L).isEmpty());
+        assertTrue(productService.findById(2L).isPresent());
+        assertEquals(1, productService.listProducts().size());
     }
 
     @Test
     void shouldReturnFalseWhenDeletingMissingProduct() {
-        ProductService service = new ProductService();
-
-        boolean deleted = service.deleteProduct(999L);
+        boolean deleted = productService.deleteProduct(999L);
 
         assertFalse(deleted);
-        assertEquals(2, service.listProducts().size());
-        assertTrue(service.findById(1L).isPresent());
-        assertTrue(service.findById(2L).isPresent());
+        assertEquals(2, productService.listProducts().size());
+        assertTrue(productService.findById(1L).isPresent());
+        assertTrue(productService.findById(2L).isPresent());
+    }
+
+    @Test
+    void shouldAllowUpdatingProductWithUnchangedValues() {
+        var result = productService.updateProduct(
+                1L,
+                "机械键盘",
+                new BigDecimal("199.00"),
+                20
+        );
+
+        assertTrue(result.isPresent());
+        assertEquals(1L, result.orElseThrow().id());
+        assertEquals(2, productService.listProducts().size());
     }
 }
