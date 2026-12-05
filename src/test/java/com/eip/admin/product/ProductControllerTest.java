@@ -357,4 +357,23 @@ class ProductControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.length()").value(2));
     }
+    @Test
+    void shouldAllowUpdatingProductWithUnchangedValues()
+            throws Exception {
+
+        mockMvc.perform(put("/products/1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "机械键盘",
+                                  "price": 199.00,
+                                  "stock": 20
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("SUCCESS"))
+                .andExpect(jsonPath("$.data.id").value(1))
+                .andExpect(jsonPath("$.data.name").value("机械键盘"))
+                .andExpect(jsonPath("$.data.stock").value(20));
+    }
 }

@@ -4,7 +4,7 @@ import com.eip.admin.common.ApiResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-
+import com.eip.admin.common.PageResult;
 import java.net.URI;
 import java.util.List;
 
@@ -73,5 +73,20 @@ public class ProductController {
         }
 
         return ResponseEntity.noContent().build();
+    }
+    @GetMapping("/page")
+    public ApiResponse<PageResult<Product>> queryProducts(
+            @RequestParam(name = "page", defaultValue = "1")
+            int page,
+
+            @RequestParam(name = "size", defaultValue = "20")
+            int size,
+
+            @RequestParam(name = "name", required = false)
+            String name) {
+
+        return ApiResponse.success(
+                productService.queryProducts(page, size, name)
+        );
     }
 }

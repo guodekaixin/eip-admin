@@ -136,4 +136,66 @@ public class JdbcProductRepository implements ProductRepository {
 
         return deletedRows > 0;
     }
+    @Override
+    public long countByNamePrefix(String namePrefix) {
+        if (namePrefix.isEmpty()) {
+            return jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM products",
+                    Long.class
+            );
+        }
+
+        return jdbcTemplate.queryForObject(
+                """
+                SELECT COUNT(*)
+                FROM products
+                WHERE name LIKE ? ESCAPE '!'
+                """,
+                Long.class,
+                toPrefixPattern(namePrefix)
+        );
+    }
+
+    @Override
+    public List<Product> findPage(
+            String namePrefix,
+            int limit,
+            long offset) {
+
+        if (namePrefix.isEmpty()) {
+            return jdbcTemplate.query(
+                    """
+                    SELECT id, name, price, stock
+                    FROM products
+                    ORDER BY id
+                    LIMIT ? OFFSET ?
+                    """,
+                    PRODUCT_ROW_MAPPER,
+                    limit,
+                    offset
+            );
+        }
+
+        return jdbcTemplate.query(
+                """
+                SELECT id, name, price, stock
+                FROM products
+                WHERE name LIKE ? ESCAPE '!'
+                ORDER BY id
+                LIMIT ? OFFSET ?
+                """,
+                PRODUCT_ROW_MAPPER,
+                toPrefixPattern(namePrefix),
+                limit,
+                offset
+        );
+    }
+
+    private String toPrefixPattern(String namePrefix) {
+        return namePrefix
+                .replace("!", "!!")
+                .replace("%", "!%")
+                .replace("_", "!_")
+                + "%";
+    }
 }

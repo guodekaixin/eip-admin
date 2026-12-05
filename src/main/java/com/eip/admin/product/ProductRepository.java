@@ -19,4 +19,11 @@ public interface ProductRepository {
             int stock);
 
     boolean deleteById(long id);
+
+    long countByNamePrefix(String namePrefix);
+
+    List<Product> findPage(
+            String namePrefix,
+            int limit,
+            long offset);
 }

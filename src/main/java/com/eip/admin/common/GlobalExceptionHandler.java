@@ -7,6 +7,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import java.util.stream.Collectors;
+import com.eip.admin.product.InvalidProductQueryException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
@@ -63,5 +64,15 @@ public class GlobalExceptionHandler {
                 .body(ApiResponse.failure(
                         "INVALID_REQUEST_BODY",
                         "请求体格式错误"));
+    }
+    @ExceptionHandler(InvalidProductQueryException.class)
+    public ResponseEntity<ApiResponse<Void>> handleInvalidProductQuery(
+            InvalidProductQueryException exception) {
+
+        return ResponseEntity.badRequest()
+                .body(ApiResponse.failure(
+                        "INVALID_QUERY",
+                        exception.getMessage()
+                ));
     }
 }
