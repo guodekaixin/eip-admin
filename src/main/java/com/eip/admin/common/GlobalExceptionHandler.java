@@ -11,6 +11,8 @@ import com.eip.admin.product.InvalidProductQueryException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+// 引入库存不足异常，用于映射业务冲突响应。
+import com.eip.admin.product.InsufficientStockException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -72,6 +74,19 @@ public class GlobalExceptionHandler {
         return ResponseEntity.badRequest()
                 .body(ApiResponse.failure(
                         "INVALID_QUERY",
+                        exception.getMessage()
+                ));
+    }
+    /**
+     * 库存不足属于当前资源状态与操作要求冲突，返回409。
+     */
+    @ExceptionHandler(InsufficientStockException.class)
+    public ResponseEntity<ApiResponse<Void>> handleInsufficientStock(
+            InsufficientStockException exception) {
+
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(ApiResponse.failure(
+                        "INSUFFICIENT_STOCK",
                         exception.getMessage()
                 ));
     }

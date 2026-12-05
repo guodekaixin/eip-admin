@@ -198,4 +198,23 @@ public class JdbcProductRepository implements ProductRepository {
                 .replace("_", "!_")
                 + "%";
     }
+    /**
+     * 将库存检查与扣减合并为一次数据库更新。
+     */
+    @Override
+    public boolean deductStock(long id, int quantity) {
+        int updatedRows = jdbcTemplate.update(
+                """
+                UPDATE products
+                SET stock = stock - ?
+                WHERE id = ?
+                  AND stock >= ?
+                """,
+                quantity,
+                id,
+                quantity
+        );
+
+        return updatedRows == 1;
+    }
 }

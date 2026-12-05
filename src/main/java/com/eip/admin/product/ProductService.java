@@ -11,10 +11,19 @@ import java.util.Optional;
 @Transactional(readOnly = true)
 public class ProductService {
 
+    // 两个Repository共同参与一次库存扣减业务。
     private final ProductRepository productRepository;
+    private final StockDeductionRepository stockDeductionRepository;
 
-    public ProductService(ProductRepository productRepository) {
+    /**
+     * 通过构造器接收商品存储和流水存储能力。
+     */
+    public ProductService(
+            ProductRepository productRepository,
+            StockDeductionRepository stockDeductionRepository) {
+
         this.productRepository = productRepository;
+        this.stockDeductionRepository = stockDeductionRepository;
     }
 
     public List<Product> listProducts() {
@@ -114,5 +123,34 @@ public class ProductService {
                 size,
                 totalPages
         );
+    }
+    /**
+     * 库存扣减与流水保存作为一个事务执行：
+     * 全部成功才提交，任一写入失败则回滚。
+     */
+    @Transactional
+    public void deductStock(long id, int quantity) {
+        // 保护直接调用Service的Java代码。
+        if (quantity <= 0) {
+            throw new IllegalArgumentException(
+                    "扣减数量必须大于0");
+        }
+
+        boolean deducted = productRepository.deductStock(
+                id,
+                quantity
+        );
+
+        if (!deducted) {
+            // 扣减没有成功，不应产生成功流水。
+            if (productRepository.findById(id).isEmpty()) {
+                throw new ProductNotFoundException(id);
+            }
+
+            throw new InsufficientStockException(id);
+        }
+
+        // 与前面的库存更新共用当前事务，写入失败时异常向外传播。
+        stockDeductionRepository.insert(id, quantity);
     }
 }

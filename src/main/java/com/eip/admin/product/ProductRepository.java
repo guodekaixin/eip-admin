@@ -26,4 +26,8 @@ public interface ProductRepository {
             String namePrefix,
             int limit,
             long offset);
+    /**
+     * 仅在商品存在且库存足够时扣减；返回是否成功更新一行。
+     */
+    boolean deductStock(long id, int quantity);
 }

@@ -89,4 +89,19 @@ public class ProductController {
                 productService.queryProducts(page, size, name)
         );
     }
+    /**
+     * 扣减指定商品库存；成功后返回204空响应。
+     */
+    @PostMapping("/{id}/stock/deduct")
+    public ResponseEntity<Void> deductStock(
+            @PathVariable("id") long id,
+            @Valid @RequestBody DeductStockRequest request) {
+
+        productService.deductStock(
+                id,
+                request.quantity()
+        );
+
+        return ResponseEntity.noContent().build();
+    }
 }
