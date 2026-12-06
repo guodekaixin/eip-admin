@@ -13,6 +13,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 // 引入库存不足异常，用于映射业务冲突响应。
 import com.eip.admin.product.InsufficientStockException;
+// 将请求号与业务参数冲突映射为明确的业务响应。
+import com.eip.admin.product.StockRequestConflictException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -87,6 +89,19 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(ApiResponse.failure(
                         "INSUFFICIENT_STOCK",
+                        exception.getMessage()
+                ));
+    }
+    /**
+     * 请求号已成功用于其他参数，返回409避免误当作新操作执行。
+     */
+    @ExceptionHandler(StockRequestConflictException.class)
+    public ResponseEntity<ApiResponse<Void>> handleStockRequestConflict(
+            StockRequestConflictException exception) {
+
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(ApiResponse.failure(
+                        "IDEMPOTENCY_CONFLICT",
                         exception.getMessage()
                 ));
     }

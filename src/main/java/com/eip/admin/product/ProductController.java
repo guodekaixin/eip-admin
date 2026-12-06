@@ -12,10 +12,19 @@ import java.util.List;
 @RequestMapping("/products")
 public class ProductController {
 
+    // 普通商品业务与带请求号的扣减业务分别注入。
     private final ProductService productService;
+    private final IdempotentStockService idempotentStockService;
 
-    public ProductController(ProductService productService) {
+    /**
+     * 接收现有商品服务和新增幂等入口。
+     */
+    public ProductController(
+            ProductService productService,
+            IdempotentStockService idempotentStockService) {
+
         this.productService = productService;
+        this.idempotentStockService = idempotentStockService;
     }
 
     @GetMapping
@@ -98,6 +107,22 @@ public class ProductController {
             @Valid @RequestBody DeductStockRequest request) {
 
         productService.deductStock(
+                id,
+                request.quantity()
+        );
+
+        return ResponseEntity.noContent().build();
+    }
+    /**
+     * 带业务请求号的扣减入口；首次成功与正常重试均返回204。
+     */
+    @PostMapping("/{id}/stock/deductions")
+    public ResponseEntity<Void> deductStockIdempotently(
+            @PathVariable("id") long id,
+            @Valid @RequestBody IdempotentDeductStockRequest request) {
+
+        idempotentStockService.deduct(
+                request.requestId(),
                 id,
                 request.quantity()
         );
