@@ -15,6 +15,8 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import com.eip.admin.product.InsufficientStockException;
 // 将请求号与业务参数冲突映射为明确的业务响应。
 import com.eip.admin.product.StockRequestConflictException;
+// 引入扣减回执查询失败的业务异常。
+import com.eip.admin.product.StockDeductionNotFoundException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -102,6 +104,19 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(ApiResponse.failure(
                         "IDEMPOTENCY_CONFLICT",
+                        exception.getMessage()
+                ));
+    }
+    /**
+     * 未找到匹配的成功回执时，返回统一404响应。
+     */
+    @ExceptionHandler(StockDeductionNotFoundException.class)
+    public ResponseEntity<ApiResponse<Void>> handleDeductionNotFound(
+            StockDeductionNotFoundException exception) {
+
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(ApiResponse.failure(
+                        "DEDUCTION_NOT_FOUND",
                         exception.getMessage()
                 ));
     }

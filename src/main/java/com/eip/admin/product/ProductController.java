@@ -129,4 +129,22 @@ public class ProductController {
 
         return ResponseEntity.noContent().build();
     }
+    /**
+     * 按商品ID和请求号查询成功扣减回执。
+     */
+    @GetMapping("/{id}/stock/deductions/{requestId}")
+    public ApiResponse<StockDeductionResult> getStockDeduction(
+            @PathVariable("id") long id,
+            @PathVariable("requestId") String requestId) {
+
+        // 将HTTP路径参数交给业务服务。
+        StockDeductionResult result =
+                idempotentStockService.findDeduction(
+                        id,
+                        requestId
+                );
+
+        // 将查询回执包装成现有统一响应结构。
+        return ApiResponse.success(result);
+    }
 }
